@@ -1,0 +1,57 @@
+{
+    "name": "The King's Pantry Theme",
+    "dataColors": [
+        "#20384B",
+        "#E6C157",
+        "#AEC6CF",
+        "#D4A373",
+        "#F4E3B2",
+        "#8B5E3C"
+    ],
+    "background": "#F8F5F1",
+    "foreground": "#20384B",
+    "tableAccent": "#E6C157",
+    "visualStyles": {
+        "*": {
+            "*": {
+                "color": [
+                    {
+                        "solid": {
+                            "color": "#20384B"
+                        }
+                    }
+                ],
+                "titleText": [
+                    {
+                        "fontFamily": "Segoe UI Semibold",
+                        "color": {
+                            "solid": {
+                                "color": "#20384B"
+                            }
+                        }
+                    }
+                ],
+                "labelText": [
+                    {
+                        "fontFamily": "Segoe UI",
+                        "color": {
+                            "solid": {
+                                "color": "#20384B"
+                            }
+                        }
+                    }
+                ],
+                "subTitleText": [
+                    {
+                        "fontFamily": "Segoe UI Light",
+                        "color": {
+                            "solid": {
+                                "color": "#20384B"
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}
