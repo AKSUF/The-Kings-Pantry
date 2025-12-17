@@ -130,13 +130,40 @@ select * from ref_category_distribution;
 select * from ref_discount_behavior;
 select * from ref_tax_category;
 
-ALTER TABLE dim_products
-ADD CONSTRAINT fk_products_brand
-FOREIGN KEY (brand_id) REFERENCES dim_brand(brand_id);
+alter table fact_sales_order_detail 
+add column brand_id int;
+
+update fact_sales_order_detail fd
+join dim_brand db 
+on  trim(lower(fd.brand_name)) =  trim(lower(db.brand_name))
+set fd.brand_id = db.brand_id;
+
+alter table fact_sales_order_detail 
+add constraint fk_sales_detail
+foreign key(brand_id) references dim_brand(brand_id);
+
+-- remove the brand ame ciolumn from the table
+alter tbale 
+
+ALTER TABLE fact_sales_order_detail
+ADD CONSTRAINT fk_sales_detail FOREIGN KEY (brand_id) REFERENCES dim_brand(brand_id);
+SHOW CREATE TABLE fact_sales_order_detail;
+SHOW CREATE TABLE dim_brand;
+
+alter table fact_sales_order_detail
+modify brand_id bigint;
+
+ALTER TABLE fact_sales_order_detail 
+MODIFY brand_id INT UNSIGNED;
+
 
 ALTER TABLE fact_sales_order_detail 
 ADD CONSTRAINT fk_products_detail 
 FOREIGN KEY (product_id) REFERENCES dim_products(product_id);
+
+ALTER TABLE fact_sales_order_detail 
+MODIFY brand_id INT UNSIGNED;
+
 
 DELETE FROM dim_customers 
 WHERE customer_id = 9002 
@@ -242,7 +269,7 @@ select * from fact_sales_order_detail ;
 select * from dim_customers;
 select * from dim_vendors;
 select * from dim_categorytax_1;
-select * from dim_categorytax_2;
+select * from dim_date;
 
 
 ALTER TABLE fact_sales_order_detail
@@ -284,4 +311,80 @@ alter table dim_customers
 add constraint fk_customer_georaphy
 foreign key(geo_id) references dim_geography(geography_id);
 
+CREATE TABLE dim_date (
+    date_key INT PRIMARY KEY,
+    full_date DATE NOT NULL,
+    year INT NOT NULL,
+    quarter INT NOT NULL,
+    month INT NOT NULL,
+    month_name VARCHAR(20),
+    week_of_year INT,
+    day_of_month INT,
+    day_of_week INT,
+    day_name VARCHAR(20),
+    is_weekend TINYINT,
+    is_holiday TINYINT DEFAULT 0,
+    fiscal_year INT,
+    fiscal_quarter INT,
+    UNIQUE KEY unique_date (full_date)
+);
+SELECT DISTINCT
+    CAST(DATE_FORMAT(STR_TO_DATE(order_date, '%Y-%m-%d'), '%Y%m%d') AS UNSIGNED) AS date_key,
+    STR_TO_DATE(order_date, '%Y-%m-%d') AS full_date,
+    YEAR(STR_TO_DATE(order_date, '%Y-%m-%d')) AS year,
+    QUARTER(STR_TO_DATE(order_date, '%Y-%m-%d')) AS quarter,
+    MONTH(STR_TO_DATE(order_date, '%Y-%m-%d')) AS month,
+    MONTHNAME(STR_TO_DATE(order_date, '%Y-%m-%d')) AS month_name,
+    WEEK(STR_TO_DATE(order_date, '%Y-%m-%d'), 3) AS week_of_year,
+    DAY(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_of_month,
+    DAYOFWEEK(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_of_week,
+    DAYNAME(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_name,
+    CASE 
+        WHEN DAYOFWEEK(STR_TO_DATE(order_date, '%Y-%m-%d')) IN (1, 7) THEN 1 
+        ELSE 0 
+    END AS is_weekend,
+    YEAR(STR_TO_DATE(order_date, '%Y-%m-%d')) AS fiscal_year,
+    QUARTER(STR_TO_DATE(order_date, '%Y-%m-%d')) AS fiscal_quarter
+FROM fact_sales_order
+WHERE order_date IS NOT NULL;
 
+ALTER TABLE fact_sales_order
+ADD COLUMN order_date_id INT,
+ADD COLUMN created_date_id INT;
+
+
+UPDATE fact_sales_order
+SET order_date_id = CAST(DATE_FORMAT(STR_TO_DATE(order_date, '%Y-%m-%d'), '%Y%m%d') AS UNSIGNED),
+    created_date_id = CAST(DATE_FORMAT(STR_TO_DATE(created_date, '%Y-%m-%d'), '%Y%m%d') AS UNSIGNED);
+
+ALTER TABLE fact_sales_order
+ADD CONSTRAINT fk_order_date FOREIGN KEY (order_date_id) REFERENCES dim_date(date_key),
+ADD CONSTRAINT fk_created_date FOREIGN KEY (created_date_id) REFERENCES dim_date(date_key);
+
+SELECT DISTINCT order_date_id
+FROM fact_sales_order f
+LEFT JOIN dim_date d ON f.order_date_id = d.date_key
+WHERE d.date_key IS NULL;
+
+INSERT INTO dim_date (date_key, full_date, year, quarter, month, month_name,
+                      week_of_year, day_of_month, day_of_week, day_name,
+                      is_weekend, fiscal_year, fiscal_quarter)
+SELECT DISTINCT
+    order_date_id,
+    STR_TO_DATE(order_date, '%Y-%m-%d') AS full_date,
+    YEAR(STR_TO_DATE(order_date, '%Y-%m-%d')) AS year,
+    QUARTER(STR_TO_DATE(order_date, '%Y-%m-%d')) AS quarter,
+    MONTH(STR_TO_DATE(order_date, '%Y-%m-%d')) AS month,
+    MONTHNAME(STR_TO_DATE(order_date, '%Y-%m-%d')) AS month_name,
+    WEEK(STR_TO_DATE(order_date, '%Y-%m-%d'), 3) AS week_of_year,
+    DAY(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_of_month,
+    DAYOFWEEK(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_of_week,
+    DAYNAME(STR_TO_DATE(order_date, '%Y-%m-%d')) AS day_name,
+    CASE WHEN DAYOFWEEK(STR_TO_DATE(order_date, '%Y-%m-%d')) IN (1,7) THEN 1 ELSE 0 END AS is_weekend,
+    YEAR(STR_TO_DATE(order_date, '%Y-%m-%d')) AS fiscal_year,
+    QUARTER(STR_TO_DATE(order_date, '%Y-%m-%d')) AS fiscal_quarter
+FROM fact_sales_order
+WHERE order_date_id NOT IN (SELECT date_key FROM dim_date);
+
+ALTER TABLE fact_sales_order
+ADD CONSTRAINT fk_order_date FOREIGN KEY (order_date_id) REFERENCES dim_date(date_key);
